@@ -40,21 +40,25 @@ class StudentSolver(Node):
         d_left = msg.ranges[0]
         d_front = msg.ranges[1]
         d_right = msg.ranges[2]
+        
         cmd = Twist()
-        front_safe = 0.7 
-        right_target = 0.55
+        front_safe = 0.45 
+        right_target = 0.40
+        
         if d_front < front_safe:
             cmd.linear.x = 0.0      
             cmd.angular.z = 1.5     
-        elif d_right > 0.8:
+            
+        elif d_right > 0.7:
             cmd.linear.x = 0.3      
-            cmd.angular.z = -1.5    
+            cmd.angular.z = -1.2    
+            
         else:
-            cmd.linear.x = 0.5      
-            kp = 3.0                
+            cmd.linear.x = 0.5                 
+            
             error = right_target - d_right 
             cmd.angular.z = kp * error 
-            cmd.angular.z = max(-1.5, min(1.5, cmd.angular.z))
+            cmd.angular.z = max(-1.0, min(1.0, cmd.angular.z))
             
         self.cmd_pub.publish(cmd)
 
