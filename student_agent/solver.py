@@ -54,6 +54,7 @@ class StudentSolver(Node):
             cmd.angular.z = -1.2    
             
         else:
+            kp = 3
             cmd.linear.x = 0.5                 
             
             error = right_target - d_right 
