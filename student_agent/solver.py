@@ -51,7 +51,7 @@ class StudentSolver(Node):
         
         cmd = Twist()
 
-        #-------- UPDATED LOGIC ---------
+        #-------- UPDATED LOGIC --------- 
         # 1. Initialize persistent state tracking variables on the first loop execution
         if not hasattr(self, 'turn_counter'):
             self.turn_counter = 0
