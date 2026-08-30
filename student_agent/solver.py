@@ -82,13 +82,19 @@ class StudentSolver(Node):
                     self.turn_counter += 1
                     self.action_ticks = 20
                     self.action_type = "TURN_LEFT"
+                    cmd.linear.x = 0.0
+                    cmd.angular.z = 1.57
                 elif d_right > 0.85:
                     self.turn_counter -= 1
                     self.action_ticks = 20
                     self.action_type = "TURN_RIGHT"
+                    cmd.linear.x = 0.20
+                    cmd.angular.z = -1.57
                 else:
                     cmd.linear.x = 0.5
-                    cmd.angular.z = 0.0 # BUG: Missing wall hugging alignment controller
+                    target_distance = 0.5
+                    error = d_right - target_distance
+                    cmd.angular.z = error * 3.5 # BUG: Positive gain turns into the wall!
         #-----------------------------------------------------------------
 
 
