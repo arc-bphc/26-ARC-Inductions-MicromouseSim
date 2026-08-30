@@ -51,53 +51,68 @@ class StudentSolver(Node):
         
         cmd = Twist()
 
+        #-------- UPDATED LOGIC ---------
+        # 1. Initialize persistent state tracking variables on the first loop execution
         if not hasattr(self, 'turn_counter'):
             self.turn_counter = 0
             self.action_ticks = 0
             self.action_type = "NONE"
 
+        # 2. Check if the robot is currently executing a forced 90-degree turn action
         if self.action_ticks > 0:
             self.action_ticks -= 1
             if self.action_type == "TURN_LEFT":
                 cmd.linear.x = 0.0
-                cmd.angular.z = 1.57
+                cmd.angular.z = 1.57  # Spin Left in place (rad/s)
             elif self.action_type == "TURN_RIGHT":
-                cmd.linear.x = 0.20
-                cmd.angular.z = -1.57
+                cmd.linear.x = 0.20   # Move forward gently to clear the outer corner wall edge
+                cmd.angular.z = -1.57 # Spin Right (rad/s)
             
             if self.action_ticks == 0:
                 self.action_type = "NONE"
+
+        # 3. Standard Pledge Algorithm Decision Tree
         else:
             if self.turn_counter == 0:
+                # --- CRUISE MODE ---
+                # Search directly for the exit. If blocked, initialize avoidance tracking.
                 if d_front < 0.65:
                     self.turn_counter += 1
-                    self.action_ticks = 20
+                    self.action_ticks = 20  # Exactly 1 second at 20Hz for a smooth 90° turn
                     self.action_type = "TURN_LEFT"
                     cmd.linear.x = 0.0
                     cmd.angular.z = 1.57
                 else:
                     cmd.linear.x = 0.5
+                    cmd.angular.z = 0.0
             else:
+                # --- AVOIDANCE MODE ---
+                # The robot is currently maneuvering around an obstacle keeping it on its Right.
                 if d_front < 0.65:
+                    # Inner corner detected: Turn Left away from the wall
                     self.turn_counter += 1
                     self.action_ticks = 20
                     self.action_type = "TURN_LEFT"
-                    # BUG: Missing explicit initialization commands on cmd object for this tick
+                    cmd.linear.x = 0.0
+                    cmd.angular.z = 1.57
+                    
                 elif d_right > 0.85:
+                    # Outer corner detected: Right wall disappeared, turn Right to hug it
                     self.turn_counter -= 1
                     self.action_ticks = 20
                     self.action_type = "TURN_RIGHT"
                     cmd.linear.x = 0.20
                     cmd.angular.z = -1.57
+                    
                 else:
+                    # Maintain distance along the straight right wall using a proportional controller
                     cmd.linear.x = 0.5
                     target_distance = 0.5
                     error = d_right - target_distance
+                    # Negative feedback loop: if too close to right wall, turn left (positive angular.z)
                     cmd.angular.z = -error * 3.5
         #-----------------------------------------------------------------
-
-
-            
+        
         self.cmd_pub.publish(cmd)
 
 def main(args=None):
