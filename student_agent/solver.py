@@ -10,10 +10,10 @@ from geometry_msgs.msg import Twist
 # ==========================================
 # These four parameters MUST add up to exactly 30!
 # ==========================================
-TOP_SPEED = 8
+TOP_SPEED = 5
 ACCELARATION = 7
 TURN_SPEED = 5
-SENSOR_RANGE = 10
+SENSOR_RANGE = 13
 
 class StudentSolver(Node):
     def __init__(self):
