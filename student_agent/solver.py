@@ -51,34 +51,43 @@ class StudentSolver(Node):
         
         cmd = Twist()
 
-        #-------- UPDATED LOGIC --------- 
+        #-------- UPDATED LOGIC (WITH CORNER CLEARANCE FIXED) --------- 
         # 1. Initialize persistent state tracking variables on the first loop execution
         if not hasattr(self, 'turn_counter'):
             self.turn_counter = 0
             self.action_ticks = 0
             self.action_type = "NONE"
 
-        # 2. Check if the robot is currently executing a forced 90-degree turn action
+        # 2. Check if the robot is currently executing a timed mechanical maneuver
         if self.action_ticks > 0:
             self.action_ticks -= 1
+            
             if self.action_type == "TURN_LEFT":
                 cmd.linear.x = 0.0
-                cmd.angular.z = 1.57  # Spin Left in place (rad/s)
+                cmd.angular.z = 1.57  # Sharp spin Left in place
+                
+            elif self.action_type == "CLEAR_WALL":
+                cmd.linear.x = 0.4    # Explicitly drive straight forward out of the tight corridor
+                cmd.angular.z = 0.0   # Keep steering perfectly locked straight
+                if self.action_ticks == 0:
+                    # Once clear of the lip, queue up the actual physical right-hand pivot
+                    self.action_ticks = 20
+                    self.action_type = "TURN_RIGHT"
+                    
             elif self.action_type == "TURN_RIGHT":
-                cmd.linear.x = 0.20   # Move forward gently to clear the outer corner wall edge
-                cmd.angular.z = -1.57 # Spin Right (rad/s)
+                cmd.linear.x = 0.15   # Gentle forward crawl to safely round the exterior corner radius
+                cmd.angular.z = -1.57 # Sharp spin Right
             
-            if self.action_ticks == 0:
+            if self.action_ticks == 0 and self.action_type != "TURN_RIGHT":
                 self.action_type = "NONE"
 
         # 3. Standard Pledge Algorithm Decision Tree
         else:
             if self.turn_counter == 0:
                 # --- CRUISE MODE ---
-                # Search directly for the exit. If blocked, initialize avoidance tracking.
                 if d_front < 0.65:
                     self.turn_counter += 1
-                    self.action_ticks = 20  # Exactly 1 second at 20Hz for a smooth 90° turn
+                    self.action_ticks = 20  
                     self.action_type = "TURN_LEFT"
                     cmd.linear.x = 0.0
                     cmd.angular.z = 1.57
@@ -87,31 +96,30 @@ class StudentSolver(Node):
                     cmd.angular.z = 0.0
             else:
                 # --- AVOIDANCE MODE ---
-                # The robot is currently maneuvering around an obstacle keeping it on its Right.
                 if d_front < 0.65:
-                    # Inner corner detected: Turn Left away from the wall
+                    # Inner corner detected: Stop immediately and face left
                     self.turn_counter += 1
                     self.action_ticks = 20
                     self.action_type = "TURN_LEFT"
                     cmd.linear.x = 0.0
                     cmd.angular.z = 1.57
                     
-                elif d_right > 0.85:
-                    # Outer corner detected: Right wall disappeared, turn Right to hug it
+                elif d_right > 1.1:  # Increased threshold to strictly confirm full wall drop-off
+                    # Outer corner detected: DO NOT turn yet! Push forward to clear the corner lip.
                     self.turn_counter -= 1
-                    self.action_ticks = 20
-                    self.action_type = "TURN_RIGHT"
-                    cmd.linear.x = 0.20
-                    cmd.angular.z = -1.57
+                    self.action_ticks = 5  # Drive straight forward for 5 ticks (~0.25s) first
+                    self.action_type = "CLEAR_WALL"
+                    cmd.linear.x = 0.4
+                    cmd.angular.z = 0.0
                     
                 else:
-                    # Maintain distance along the straight right wall using a proportional controller
+                    # Straight Wall Hugging: Proportional steering controller
                     cmd.linear.x = 0.5
-                    target_distance = 0.5
+                    target_distance = 0.45 # Slightly pulled in to stay safe from left walls
                     error = d_right - target_distance
-                    # Negative feedback loop: if too close to right wall, turn left (positive angular.z)
-                    cmd.angular.z = -error * 3.5
+                    cmd.angular.z = -error * 4.0  # Tightened error gain for responsive corrections
         #-----------------------------------------------------------------
+
         
         self.cmd_pub.publish(cmd)
 
