@@ -51,6 +51,39 @@ class StudentSolver(Node):
         
         cmd = Twist()
         
+        if not hasattr(self, 'turn_counter'):
+            self.turn_counter = 0
+            self.action_ticks = 0
+            self.action_type = "NONE"
+
+        if self.action_ticks > 0:
+            self.action_ticks -= 1
+            # BUG: Forgetting to assign cmd values or update movement during ticks
+            if self.action_ticks == 0:
+                self.action_type = "NONE"
+        else:
+            if self.turn_counter == 0:
+                if d_front < 0.65:
+                    self.turn_counter += 1
+                    self.action_ticks = 20
+                    self.action_type = "TURN_LEFT"
+                    cmd.linear.x = 0.0
+                    cmd.angular.z = 1.57
+                else:
+                    cmd.linear.x = 0.5
+            else:
+                if d_front < 0.65:
+                    self.turn_counter += 1
+                    self.action_ticks = 20
+                    self.action_type = "TURN_LEFT"
+                elif d_right > 0.85:
+                    self.turn_counter -= 1
+                    self.action_ticks = 20
+                    self.action_type = "TURN_RIGHT"
+                else:
+                    cmd.linear.x = 0.5
+        #-----------------------------------------------------------------
+
         turn_counter = 0
         action_ticks = 0
         action_type = "NONE"
