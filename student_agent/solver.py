@@ -50,7 +50,7 @@ class StudentSolver(Node):
         d_right = msg.ranges[2]
         
         cmd = Twist()
-        
+
         if not hasattr(self, 'turn_counter'):
             self.turn_counter = 0
             self.action_ticks = 0
@@ -82,8 +82,7 @@ class StudentSolver(Node):
                     self.turn_counter += 1
                     self.action_ticks = 20
                     self.action_type = "TURN_LEFT"
-                    cmd.linear.x = 0.0
-                    cmd.angular.z = 1.57
+                    # BUG: Missing explicit initialization commands on cmd object for this tick
                 elif d_right > 0.85:
                     self.turn_counter -= 1
                     self.action_ticks = 20
@@ -94,7 +93,7 @@ class StudentSolver(Node):
                     cmd.linear.x = 0.5
                     target_distance = 0.5
                     error = d_right - target_distance
-                    cmd.angular.z = error * 3.5 # BUG: Positive gain turns into the wall!
+                    cmd.angular.z = -error * 3.5
         #-----------------------------------------------------------------
 
 
