@@ -42,7 +42,7 @@ def validate_and_load_constraints():
     spec.loader.exec_module(solver_module)
     
     top_speed = getattr(solver_module, 'TOP_SPEED', 0)
-    acceleration = getattr(solver_module, 'ACCELARATION', 0)
+    acceleration = getattr(solver_module, 'ACCELERATION', 0)
     turn_speed = getattr(solver_module, 'TURN_SPEED', 0)
     sensor_range = getattr(solver_module, 'SENSOR_RANGE', 0)
     
@@ -420,6 +420,9 @@ def main():
                     try:
                         new_config = validate_and_load_constraints()
                         virtual_mouse.config = new_config
+                        config = new_config
+                        max_s = config["max_speed"]
+                        max_t = config["max_turn_rate"]
                         print("Constraints successfully reloaded!")
                     except Exception as e:
                         print(f"FAILED TO RELOAD CONSTRAINTS (Check your solver.py for errors): {e}")
