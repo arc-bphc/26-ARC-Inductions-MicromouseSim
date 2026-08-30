@@ -10,9 +10,9 @@ from geometry_msgs.msg import Twist
 # ==========================================
 # These four parameters MUST add up to exactly 30!
 # ==========================================
-TOP_SPEED = 8
+TOP_SPEED = 7
 ACCELARATION = 7
-TURN_SPEED = 5
+TURN_SPEED = 6
 SENSOR_RANGE = 10
 
 class StudentSolver(Node):
@@ -51,29 +51,40 @@ class StudentSolver(Node):
         
         cmd = Twist()
         
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
-            cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
+        turn_counter = 0
+        action_ticks = 0
+        action_type = "NONE"
+
+        if action_ticks > 0:
+            action_ticks -= 1
+            if action_type == "TURN_LEFT":
+                cmd.linear.x = 0.0
+                cmd.angular.z = 1.57
+            elif action_type == "TURN_RIGHT":
+                cmd.linear.x = 0.20
+                cmd.angular.z = -1.57
         else:
-            cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
+            if turn_counter == 0:
+                if d_front < 0.65:
+                    turn_counter += 1
+                    action_ticks = 20
+                    action_type = "TURN_LEFT"
+                else:
+                    cmd.linear.x = 0.5
+            else:
+                if d_front < 0.65:
+                    turn_counter += 1
+                    action_ticks = 20
+                    action_type = "TURN_LEFT"
+                elif d_right > 0.85:
+                    turn_counter -= 1
+                    action_ticks = 20
+                    action_type = "TURN_RIGHT"
+                else:
+                    cmd.linear.x = 0.5
         #-----------------------------------------------------------------
+
+
             
         self.cmd_pub.publish(cmd)
 
