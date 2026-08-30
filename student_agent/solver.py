@@ -10,15 +10,28 @@ from geometry_msgs.msg import Twist
 # ==========================================
 # These four parameters MUST add up to exactly 30!
 # ==========================================
-TOP_SPEED = 8
-ACCELARATION = 7
-TURN_SPEED = 5
-SENSOR_RANGE = 10
+TOP_SPEED    = 6    
+ACCELERATION = 7    
+TURN_SPEED   = 8   
+SENSOR_RANGE = 9   
+
+FRONT_BLOCK = 0.65   # start pivoting when the front gets this close
+FRONT_CLEAR = 0.95   # keep pivoting until the front is at least this open (hysteresis)
+LEFT_OPEN   = 0.80   # left beam beyond this => opening on the left, curve into it
+WALL_MIN    = 0.35   # left beam under this => pinned to the wall, steer away
+CRUISE_SPD  = 0.35   # forward speed while wall-following
+CORNER_SPD  = 0.25   # forward speed while curving around a left opening
+PIVOT_CMD   = 1.0    # requested turn rate (the sim clamps it to max_turn_rate)
+KP_WALL     = 3.0    # P-gain for the left-wall distance controller
+STEER_CLAMP = 0.8    # cap on the wall-follow steering command
 
 class StudentSolver(Node):
     def __init__(self):
         super().__init__('student_solver')
         
+        self._pivoting = False   # True while rotating in place to clear the front
+        self._spin_dir = 0.0     # committed pivot direction (+1 = turnes left, -1 = turnes right)
+
         # subscriber to read sensor values (L,F,R)
         self.scan_sub = self.create_subscription(
             LaserScan,
@@ -35,7 +48,7 @@ class StudentSolver(Node):
         )
         
         self.get_logger().info("Student Solver Node initialized successfully.")
-        self.get_logger().info(f"Stats -> Speed: {TOP_SPEED}, Accel: {ACCELARATION}, Turn: {TURN_SPEED}, Range: {SENSOR_RANGE}")
+        self.get_logger().info(f"Stats -> Speed: {TOP_SPEED}, Accel: {ACCELERATION}, Turn: {TURN_SPEED}, Range: {SENSOR_RANGE}")
 
     def scan_callback(self, msg):
         """
@@ -52,30 +65,38 @@ class StudentSolver(Node):
         cmd = Twist()
         
         #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
-            cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
+        if self._pivoting:
+            if d_front > FRONT_CLEAR:
+                self._pivoting = False
+                self._spin_dir = 0.0
         else:
-            cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
+            if d_front < FRONT_BLOCK:
+                self._pivoting = True
+                # commit once, toward whichever side is more open
+                self._spin_dir = 1.0 if d_left >= d_right else -1.0
+
+        # --- act ---
+        if self._pivoting:
+            # 1. Front blocked: rotate in place, one committed direction, until clear.
+            cmd.linear.x = 0.0
+            cmd.angular.z = self._spin_dir * PIVOT_CMD
+
+        elif d_left > LEFT_OPEN:
+            # 2. Left wall fell away: curve left to follow it around the corner.
+            cmd.linear.x = CORNER_SPD
+            cmd.angular.z = PIVOT_CMD
+
+        else:
+            # 3. Wall-follow: hold the left wall at 0.5.
+            cmd.linear.x = CRUISE_SPD
+            if d_left < WALL_MIN:
+                cmd.angular.z = -STEER_CLAMP          # pinned: ease off the wall
+            else:
+                error = d_left - 0.5
+                cmd.angular.z = max(-STEER_CLAMP, min(STEER_CLAMP, KP_WALL * error))
         #-----------------------------------------------------------------
-            
         self.cmd_pub.publish(cmd)
+        
 
 def main(args=None):
     rclpy.init(args=args)

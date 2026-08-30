@@ -22,7 +22,7 @@ def _remove_wall(grid: np.ndarray, cell_a: tuple, cell_b: tuple):
     grid[(gr1 + gr2) // 2, (gc1 + gc2) // 2] = 0
 
 
-def generate_maze(seed: int = 67) -> np.ndarray:
+def generate_maze(seed: int = 42) -> np.ndarray:
     
     rng = random.Random(seed)
 
@@ -68,7 +68,7 @@ def generate_maze(seed: int = 67) -> np.ndarray:
 # ==========================================
 # True  = Uses the same map every time (good for testing/tuning).
 # False = Generates a completely new random map on every run.
-USE_FIXED_MAP = True
+USE_FIXED_MAP = False
 
 if USE_FIXED_MAP:
     print("[Maze Generator] Loading fixed layout (Seed: 67)...")
