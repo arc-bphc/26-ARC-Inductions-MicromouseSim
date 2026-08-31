@@ -3,6 +3,8 @@ Write your own solver in the scan_callback function
 """
 
 import rclpy
+import math
+import numpy as np
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
 from geometry_msgs.msg import Twist
@@ -10,12 +12,14 @@ from geometry_msgs.msg import Twist
 # ==========================================
 # These four parameters MUST add up to exactly 30!
 # ==========================================
-TOP_SPEED = 8
+TOP_SPEED = 10
 ACCELARATION = 7
-TURN_SPEED = 5
-SENSOR_RANGE = 10
+TURN_SPEED = 11
+SENSOR_RANGE = 2
 
 class StudentSolver(Node):
+    buffer = np.zeros((5,3))
+
     def __init__(self):
         super().__init__('student_solver')
         
@@ -50,31 +54,44 @@ class StudentSolver(Node):
         d_right = msg.ranges[2]
         
         cmd = Twist()
+
+        # if d_front < 0.5:
+        #     cmd.linear.x = 0.0
+        #     cmd.angular.z = math.pi 
+        # elif d_left < 0.5:
+        #     cmd.linear.x = 0.5
+        # else:
+        #     cmd.linear.x = 1.0
+
+        # Decided to write a wall follower logic for now then later will add flood fill algorithm
+        # follows the left wall
         
         #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
         # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
         # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
+        if d_front < 0.6:
             cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
+            cmd.angular.z = -math.pi # Spin clockwise (right)
             
         # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
+        elif d_left > 0.60:
+            cmd.linear.x = 0.5
+            cmd.angular.z = math.pi*2  # Turn left
             
         # 3. Wall hugging -> P-Controller
         else:
-            cmd.linear.x = 0.5
+            cmd.linear.x = 1.0
             
             # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
+            target_distance = 0.3 
             error = d_left - target_distance
             
             # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
+            cmd.angular.z = error * 2.0
         #-----------------------------------------------------------------
-            
+
+
+
         self.cmd_pub.publish(cmd)
 
 def main(args=None):
