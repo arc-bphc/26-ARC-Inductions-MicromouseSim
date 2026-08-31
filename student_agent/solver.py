@@ -52,10 +52,10 @@ class StudentSolver(Node):
         cmd = Twist()
         
         FRONT_THRESHOLD = 0.65
-        LEFT_OPEN_THRESHOLD = 0.8
-        P_GAIN = 3.0
-        MAX_SPEED = 0.7
-        MIN_SPEED = 0.15
+        LEFT_OPEN_THRESHOLD = 0.6
+        P_GAIN = 2.0
+        MAX_SPEED = 0.8
+        MIN_SPEED = 0.2
         STUCK_THRESHOLD = 100
         BACKUP_SPEED = -0.2
 
@@ -72,11 +72,12 @@ class StudentSolver(Node):
             self.stuck_counter = 0
         
             if d_left > LEFT_OPEN_THRESHOLD:
-                cmd.angular.z = 1.2
+                cmd.angular.z = 1.7
+                cmd.linear.x = 0.2
             else:
                 error = d_left - 0.5
                 cmd.angular.z = error * P_GAIN  
-            speed = MAX_SPEED * (1 - 0.4 * abs(cmd.angular.z)) #random value for now,(0.4) might change after a few experiments, directly affects the slowing near a turn.
+            speed = MAX_SPEED * (1 - 0.5 * abs(cmd.angular.z)) #random value for now,(0.4) might change after a few experiments, directly affects the slowing near a turn.
             cmd.linear.x = max(speed, MIN_SPEED)
         self.cmd_pub.publish(cmd)
 
