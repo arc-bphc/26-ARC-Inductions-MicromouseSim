@@ -125,7 +125,12 @@ class StudentSolver(Node):
 
         else:
 
-            if d_front < 0.35:
+            if self.heading_counter == 0 and d_front > 0.45:
+                cmd.linear.x = 0.4
+                cmd.angular.z = 0.0
+            
+
+            elif d_front < 0.35:
 
                 cmd.linear.x = 0.0
                 cmd.angular.z = 0.0
