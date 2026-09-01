@@ -1,50 +1,44 @@
 import numpy as np
-import random
-
-MAZE_SIZE = 33
-NUM_CELLS = 16
-
-START_POS  = (1.5, 1.5)
-GOAL_CELLS = [(7, 7), (7, 8), (8, 7), (8, 8)]
-GOAL_CENTER = (8.0, 8.0)
-
-def _cell_to_grid(row: int, col: int):
-    """Cell (row, col) → center index in the 33x33 grid."""
-    return (2 * row + 1, 2 * col + 1)
 
 
-def _remove_wall(grid: np.ndarray, cell_a: tuple, cell_b: tuple):
-    """Knock out the wall segment between two adjacent cells."""
-    r1, c1 = cell_a
-    r2, c2 = cell_b
-    gr1, gc1 = _cell_to_grid(r1, c1)
-    gr2, gc2 = _cell_to_grid(r2, c2)
-    grid[(gr1 + gr2) // 2, (gc1 + gc2) // 2] = 0
+def _remove_wall(grid, cell1, cell2):
+    r1, c1 = cell1
+    r2, c2 = cell2
+    # Determine direction and remove wall between cell1 and cell2
+    if r1 == r2:
+        if c1 < c2:
+            grid[r1, c1, 1] = 0  # Right wall of cell1
+            grid[r2, c2, 3] = 0  # Left wall of cell2
+        else:
+            grid[r1, c1, 3] = 0  # Left wall of cell1
+            grid[r2, c2, 1] = 0  # Right wall of cell2
+    elif c1 == c2:
+        if r1 < r2:
+            grid[r1, c1, 2] = 0  # Down wall of cell1
+            grid[r2, c2, 0] = 0  # Up wall of cell2
+        else:
+            grid[r1, c1, 0] = 0  # Up wall of cell1
+            grid[r2, c2, 2] = 0  # Down wall of cell2
 
 
-def generate_maze(seed: int = 67) -> np.ndarray:
-    
-    rng = random.Random(seed)
+def generate_maze(seed=None):
+    rng = np.random.default_rng(seed)
+    grid = np.ones((16, 16, 4), dtype=int)
 
-    # Start fully walled, open every cell interior
-    grid = np.ones((MAZE_SIZE, MAZE_SIZE), dtype=np.int8)
-    for r in range(NUM_CELLS):
-        for c in range(NUM_CELLS):
-            gr, gc = _cell_to_grid(r, c)
-            grid[gr, gc] = 0
+    visited = np.zeros((16, 16), dtype=bool)
+    stack = []
 
-    # Recursive backtracker DFS
-    visited = np.zeros((NUM_CELLS, NUM_CELLS), dtype=bool)
-    stack = [(0, 0)]
-    visited[0, 0] = True
+    r, c = 0, 0
+    visited[r, c] = True
+    stack.append((r, c))
 
     while stack:
         r, c = stack[-1]
-        # Collect unvisited orthogonal neighbours
         neighbours = []
+
         for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             nr, nc = r + dr, c + dc
-            if 0 <= nr < NUM_CELLS and 0 <= nc < NUM_CELLS and not visited[nr, nc]:
+            if 0 <= nr < 16 and 0 <= nc < 16 and not visited[nr, nc]:
                 neighbours.append((nr, nc))
 
         if neighbours:
@@ -63,12 +57,13 @@ def generate_maze(seed: int = 67) -> np.ndarray:
 
     return grid
 
+
 # ==========================================
 # MAP SETTINGS
 # ==========================================
 # True  = Uses the same map every time (good for testing/tuning).
 # False = Generates a completely new random map on every run.
-USE_FIXED_MAP = True
+USE_FIXED_MAP = False
 
 if USE_FIXED_MAP:
     print("[Maze Generator] Loading fixed layout (Seed: 67)...")
