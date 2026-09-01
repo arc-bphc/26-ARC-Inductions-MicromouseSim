@@ -18,7 +18,7 @@ SENSOR_RANGE = 10
 class StudentSolver(Node):
     def __init__(self):
         super().__init__('student_solver')
-        
+        self.stuck_counter = 0 # I introduced a variable to count if its stuck, more on it further in the code.
         # subscriber to read sensor values (L,F,R)
         self.scan_sub = self.create_subscription(
             LaserScan,
@@ -51,30 +51,34 @@ class StudentSolver(Node):
         
         cmd = Twist()
         
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
-            cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
+        FRONT_THRESHOLD = 0.65
+        LEFT_OPEN_THRESHOLD = 0.6
+        P_GAIN = 2.0
+        MAX_SPEED = 0.8
+        MIN_SPEED = 0.2
+        STUCK_THRESHOLD = 100
+        BACKUP_SPEED = -0.2
+
+        if d_front < FRONT_THRESHOLD:
+            self.stuck_counter += 1
+            if self.stuck_counter > STUCK_THRESHOLD:
+                cmd.linear.x = BACKUP_SPEED
+                cmd.angular.z = 0.0
+            else:
+                cmd.linear.x = 0.0
+                cmd.angular.z = -1.5
+
         else:
-            cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
-        #-----------------------------------------------------------------
-            
+            self.stuck_counter = 0
+        
+            if d_left > LEFT_OPEN_THRESHOLD:
+                cmd.angular.z = 1.3
+                cmd.linear.x = 0.5
+            else:
+                error = d_left - 0.5
+                cmd.angular.z = error * P_GAIN  
+            speed = MAX_SPEED * (1 - 0.5 * abs(cmd.angular.z)) #random value for now,(0.4) might change after a few experiments, directly affects the slowing near a turn.
+            cmd.linear.x = max(speed, MIN_SPEED)
         self.cmd_pub.publish(cmd)
 
 def main(args=None):
