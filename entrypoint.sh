@@ -3,6 +3,9 @@
 # Boots the virtual-display stack (Xvfb -> fluxbox -> x11vnc -> noVNC),
 # waits for each layer to actually be ready before starting the next,
 # then hands off to the Pygame/ROS 2 simulation loop in the foreground.
+rm -f /tmp/.X1-lock
+rm -f /tmp/.X11-unix/X1
+
 set -o pipefail
 
 source /opt/ros/humble/setup.bash
