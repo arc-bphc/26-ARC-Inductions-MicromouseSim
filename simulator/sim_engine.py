@@ -410,7 +410,7 @@ def main():
     while running:
         dt = clock.tick(60) / 1000.0  # seconds since last frame
         dt = min(dt, 0.1) # Never simulate a step larger than 100ms
-
+        dt = dt * 2
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False

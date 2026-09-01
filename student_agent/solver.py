@@ -10,10 +10,10 @@ from geometry_msgs.msg import Twist
 # ==========================================
 # These four parameters MUST add up to exactly 30!
 # ==========================================
-TOP_SPEED = 8
-ACCELARATION = 7
-TURN_SPEED = 5
-SENSOR_RANGE = 10
+TOP_SPEED = 6
+ACCELARATION = 6
+TURN_SPEED = 10
+SENSOR_RANGE = 8
 
 class StudentSolver(Node):
     def __init__(self):
@@ -33,10 +33,9 @@ class StudentSolver(Node):
             '/mouse/cmd_vel',
             10
         )
-        
-        self.get_logger().info("Student Solver Node initialized successfully.")
-        self.get_logger().info(f"Stats -> Speed: {TOP_SPEED}, Accel: {ACCELARATION}, Turn: {TURN_SPEED}, Range: {SENSOR_RANGE}")
-
+        self.mode = 'DRIVE'
+        self.turn_dir = 1.0  
+        self.burst_ticks = 0
     def scan_callback(self, msg):
         """
         This function runs every time a new sensor reading is received (at 20 Hz).
@@ -45,36 +44,63 @@ class StudentSolver(Node):
         msg.ranges[1] -> Front ray distance
         msg.ranges[2] -> Right ray distance
         """
+        cmd = Twist()
+
         d_left = msg.ranges[0]
         d_front = msg.ranges[1]
         d_right = msg.ranges[2]
         
-        cmd = Twist()
         
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
+        CORRIDOR_OPEN = 1.30     
+        FRONT_OBSTACLE = 0.70    
+        CRITICAL_FRONT = 0.40    
+        SIDE_MARGIN = 0.35       
+
+        
+        if self.mode == 'REVERSE':
+            cmd.linear.x = -0.45
+            cmd.angular.z = 0.0
+            if d_front > 0.65 or (d_left > 0.45 and d_right > 0.45):
+                self.mode = 'ALIGN_TURN'
+
+       
+        elif self.mode == 'ALIGN_TURN':
             cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
+            cmd.angular.z = self.turn_dir * 2.8  
+
+            if d_front > 1.25:
+                self.mode = 'BURST'
+                self.burst_ticks = 6  
+
+        
+        elif self.mode == 'BURST':
+            cmd.linear.x = 0.55
+            cmd.angular.z = 0.0
+            self.burst_ticks -= 1
+            if self.burst_ticks <= 0 or d_front < FRONT_OBSTACLE:
+                self.mode = 'DRIVE'
+
+        
         else:
-            cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
-        #-----------------------------------------------------------------
-            
+            if d_front < CRITICAL_FRONT or (d_left < 0.28 and d_right < 0.28):
+                self.mode = 'REVERSE'
+                self.turn_dir = 1.0 if d_left >= d_right else -1.0
+
+            elif d_front < FRONT_OBSTACLE:
+                self.mode = 'ALIGN_TURN'
+                self.turn_dir = 1.0 if d_left >= d_right else -1.0
+
+            else:
+                cmd.linear.x = 0.75
+
+                if d_left < SIDE_MARGIN:
+                    cmd.angular.z = -2.2
+                elif d_right < SIDE_MARGIN:
+                    cmd.angular.z = 2.2
+                elif d_left < CORRIDOR_OPEN and d_right < CORRIDOR_OPEN:
+                    cmd.angular.z = 2.0 * (d_left - d_right)
+                else:
+                    cmd.angular.z = 0.0
         self.cmd_pub.publish(cmd)
 
 def main(args=None):
