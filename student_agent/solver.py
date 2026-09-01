@@ -3,16 +3,6 @@ ARC Micromouse Induction 2026-2027 - Maze Solving Task
 Name: Pradyumna Pathak
 ID: 2025AAPS0291H
 
-Drives a virtual mouse through a maze it has never seen and parks it in the
-green 2x2 goal in the middle. It only has 3 distance sensors (left, front,
-right) that update ~20 times a second.
-
-The trick used here is left wall following. Imagine walking a hedge maze with
-your left hand always touching the hedge and never letting go, you eventually
-walk past every part of the maze including the exit. This maze is built with no
-loops so that trick is guaranteed to reach the goal.
-
-Only decide_move is my code, the ROS 2 wiring lower down came with the template.
 """
 
 import rclpy
@@ -22,30 +12,30 @@ from geometry_msgs.msg import Twist
 
 
 """
-1) Spend the 30 points.
-4 physical stats, exactly 30 points to split, has to total 30 or the simulator
+1) Spending the 30 points :
+4 physical stats, exatly 30 points to split, has to total 30 or the simulator
 crashes on startup. 
 
 Since this build follows a wall it turns at basically every cell, so i put most
 points into turning and sensing and kept the top speed low so it doesnt
 overshoot corners.
 """
-TOP_SPEED = 5      # keep this low, wall following overshoots if its too fast
-ACCELARATION = 8   # decent accel so it still gets up to speed quickly
-TURN_SPEED = 10    # high, it pivots at every corner
-SENSOR_RANGE = 7   # enough to see a few cells ahead
+TOP_SPEED = 6     # keep this low, wall following overshoots if its too fast
+ACCELARATION = 7   # decent accel so it still gets up to speed quickly
+TURN_SPEED = 9   # high, it pivots at every corner
+SENSOR_RANGE = 8   # enough to see a few cells ahead
 
 
 """
 2) Tuning knobs.
 Plain numbers pulled out here so i can nudge behaviour without touching the
-logic. A maze cell is 1.0 wide so a wall you drive next to sits about 0.5 away.
+logic. A maze cell is 1.0 wide so a wall we drive next to sits about 0.5 away.
 """
 WALL_IN_FRONT = 0.7       # front distance under this = a wall is blocking us
 GAP_ON_LEFT = 0.9         # left distance over this = theres an opening to take
 NICE_LEFT_DISTANCE = 0.5  # how far we want to stay off the left wall
 
-CRUISE_SPEED = 0.55  # normal forward speed
+CRUISE_SPEED = 0.60  # a little faster on straight paths, turns stay cautious
 CORNER_SPEED = 0.28  # slower while curving into a left opening
 
 PIVOT_TURN = 1.4      # how hard we spin when stuck facing a wall
@@ -57,11 +47,11 @@ MAX_STEER = 1.2       # never steer harder than this while wall following
 def decide_move(distance_left, distance_front, distance_right):
     """
     3) The driving brain.
-    Gets the 3 wall distances (bigger = more open space that way, smaller =
+    Gets the 3 wall distances (bigger means more open space that way, smaller means
     wall is close) and returns:
 
-        forward_speed  ->  0 stops, bigger drives faster
-        turn_speed     ->  0 straight, positive turns left, negative turns right
+        forward_speed  :  0 stops, bigger drives faster
+        turn_speed    :  0 straight, positive turns left, negative turns right
 
     Everything is left wall following, just 3 cases.
     """
