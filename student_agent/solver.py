@@ -72,8 +72,8 @@ class StudentSolver(Node):
             self.stuck_counter = 0
         
             if d_left > LEFT_OPEN_THRESHOLD:
-                cmd.angular.z = 1.7
-                cmd.linear.x = 0.2
+                cmd.angular.z = 2.0
+                cmd.linear.x = 0.4
             else:
                 error = d_left - 0.5
                 cmd.angular.z = error * P_GAIN  
