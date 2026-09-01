@@ -33,7 +33,9 @@ class StudentSolver(Node):
             '/mouse/cmd_vel',
             10
         )
-        
+        self.turning = False
+        self.turn_direction = 0
+        self.turn_count = 0
         self.get_logger().info("Student Solver Node initialized successfully.")
         self.get_logger().info(f"Stats -> Speed: {TOP_SPEED}, Accel: {ACCELARATION}, Turn: {TURN_SPEED}, Range: {SENSOR_RANGE}")
 
@@ -48,7 +50,7 @@ class StudentSolver(Node):
         d_left = msg.ranges[0]
         d_front = msg.ranges[1]
         d_right = msg.ranges[2]
-        
+        self.get_logger().info(f"L={d_left:.2f}, F={d_front:.2f}, R={d_right:.2f}")
         cmd = Twist()
         
         #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
