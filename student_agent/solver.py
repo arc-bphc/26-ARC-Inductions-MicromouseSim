@@ -1,81 +1,115 @@
 """
-Write your own solver in the scan_callback function
+Robust Wall-Following Micromouse Solver
 """
 
+import math
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
 from geometry_msgs.msg import Twist
 
-# ==========================================
-# These four parameters MUST add up to exactly 30!
-# ==========================================
-TOP_SPEED = 8
-ACCELARATION = 7
-TURN_SPEED = 5
-SENSOR_RANGE = 10
+# Must sum up to exactly 30
+TOP_SPEED = 9
+ACCELARATION = 6
+TURN_SPEED = 7
+SENSOR_RANGE = 8
+
 
 class StudentSolver(Node):
     def __init__(self):
         super().__init__('student_solver')
         
-        # subscriber to read sensor values (L,F,R)
         self.scan_sub = self.create_subscription(
             LaserScan,
             '/mouse/scan',
             self.scan_callback,
             10
         )
-        
-        # publisher to send movement commands
         self.cmd_pub = self.create_publisher(
             Twist,
             '/mouse/cmd_vel',
             10
         )
-        
+
+        # State tracking: 'FOLLOW', 'TURNING_RIGHT', 'TURNING_LEFT'
+        self.state = 'FOLLOW'
+        self.turn_ticks = 0
+
         self.get_logger().info("Student Solver Node initialized successfully.")
-        self.get_logger().info(f"Stats -> Speed: {TOP_SPEED}, Accel: {ACCELARATION}, Turn: {TURN_SPEED}, Range: {SENSOR_RANGE}")
 
     def scan_callback(self, msg):
-        """
-        This function runs every time a new sensor reading is received (at 20 Hz).
-        msg.ranges contains the distances:
-        msg.ranges[0] -> Left ray distance
-        msg.ranges[1] -> Front ray distance
-        msg.ranges[2] -> Right ray distance
-        """
         d_left = msg.ranges[0]
         d_front = msg.ranges[1]
         d_right = msg.ranges[2]
-        
+
         cmd = Twist()
-        
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
+
+        # Wall detection thresholds based on 1.0 unit cell width
+        WALL_THRESHOLD = 0.85
+        FRONT_STOP = 0.60
+        TARGET_DIST = 0.50
+
+        # Execute persistent turn states to fully clear corner pegs
+        if self.state == 'TURNING_RIGHT':
+            cmd.linear.x = 0.15
+            cmd.angular.z = -1.5  # Clockwise
+            self.turn_ticks -= 1
+            if self.turn_ticks <= 0:
+                self.state = 'FOLLOW'
+            self.cmd_pub.publish(cmd)
+            return
+
+        if self.state == 'TURNING_LEFT':
             cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
+            cmd.angular.z = 1.5   # Counter-clockwise
+            self.turn_ticks -= 1
+            if self.turn_ticks <= 0:
+                self.state = 'FOLLOW'
+            self.cmd_pub.publish(cmd)
+            return
+
+        # 1. Front blocked: determine turn direction
+        if d_front < FRONT_STOP:
+            cmd.linear.x = 0.0
+            if d_right > WALL_THRESHOLD:
+                # Right side open: spin right
+                cmd.angular.z = -1.5
+            elif d_left > WALL_THRESHOLD:
+                # Left side open: spin left
+                cmd.angular.z = 1.5
+            else:
+                # Dead-end (U-turn): spin right for a longer duration
+                self.state = 'TURNING_RIGHT'
+                self.turn_ticks = 8
+                cmd.angular.z = -1.5
+
+        # 2. Right opening detected: initiate right corner turn
+        elif d_right > 0.95:
+            self.state = 'TURNING_RIGHT'
+            self.turn_ticks = 6
+            cmd.linear.x = 0.2
+            cmd.angular.z = -1.4
+
+        # 3. Standard corridor following: hug the right wall using P-control
+        elif d_right <= WALL_THRESHOLD:
+            cmd.linear.x = 0.45
+            error = d_right - TARGET_DIST
+            # Steer right if too far from right wall, left if too close
+            cmd.angular.z = -error * 2.8
+
+        # 4. In case the right wall is absent, center against the left wall
+        elif d_left <= WALL_THRESHOLD:
+            cmd.linear.x = 0.45
+            error = d_left - TARGET_DIST
+            cmd.angular.z = error * 2.8
+
+        # 5. Open space: cruise straight
         else:
             cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
-        #-----------------------------------------------------------------
-            
+            cmd.angular.z = 0.0
+
         self.cmd_pub.publish(cmd)
+
 
 def main(args=None):
     rclpy.init(args=args)
@@ -88,6 +122,6 @@ def main(args=None):
         node.destroy_node()
         rclpy.shutdown()
 
+
 if __name__ == '__main__':
     main()
-
