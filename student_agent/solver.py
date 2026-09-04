@@ -10,10 +10,10 @@ from geometry_msgs.msg import Twist
 # ==========================================
 # These four parameters MUST add up to exactly 30!
 # ==========================================
-TOP_SPEED = 8
-ACCELARATION = 7
-TURN_SPEED = 5
-SENSOR_RANGE = 10
+TOP_SPEED = 9
+ACCELARATION = 6
+TURN_SPEED = 8
+SENSOR_RANGE = 7
 
 class StudentSolver(Node):
     def __init__(self):
@@ -51,28 +51,26 @@ class StudentSolver(Node):
         
         cmd = Twist()
         
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
+        #if front is blocked, spin left
+        if d_front < 0.7:
             cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
+            cmd.angular.z = 2.5  # Spin left
             
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
+        #if right is too close, turn left
+        elif d_right > 0.9:
+            cmd.linear.x = 0.4
+            cmd.angular.z = -1.8   # Turn right
             
-        # 3. Wall hugging -> P-Controller
+        #Wall hugging -> P-Controller
         else:
-            cmd.linear.x = 0.5
+            cmd.linear.x = 0.7
             
             # The cell is 1.0 units wide. Perfect center is 0.5.
             target_distance = 0.5 
-            error = d_left - target_distance
+            error = target_distance - d_right
             
             # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
+            cmd.angular.z = error * 4.0
         #-----------------------------------------------------------------
             
         self.cmd_pub.publish(cmd)
