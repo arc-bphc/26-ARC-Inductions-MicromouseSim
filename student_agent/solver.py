@@ -150,13 +150,36 @@ class StudentSolver(Node):
                 if flood[nr][nc] < best_value:
                     best_value = flood[nr][nc]
                     best = side
-        #cell with lowest flood fill value is chosen; 
-        #if tie- straight > left > right > back is the preference order
-        
-         
-
+       
         self.target = best
         self.count = 0
+
+        #cell with lowest flood fill value is chosen; 
+        #if tie- straight > left > right > back is the preference order
+
+        #turn decision- decides where to turn right/left/straight/back
+        if self.target != self.direction:
+
+            difference = (self.target - self.direction) % 4
+
+            if difference == 1:
+                self.state = "turn_right"
+            elif difference == 3:
+                self.state = "turn_left"
+            else:
+                self.state = "turn_back"
+
+        else:
+            self.state = "move"
+
+    #right
+        if self.state == "turn_right":
+
+            cmd = Twist()
+            cmd.linear.x = 0.0
+            cmd.angular.z = -1.5
+            self.cmd_pub.publish(cmd)         
+
 
 def main(args=None):
     rclpy.init(args=args)
