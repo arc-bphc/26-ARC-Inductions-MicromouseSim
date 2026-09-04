@@ -87,7 +87,37 @@ class StudentSolver(Node):
                 self.walls[self.row][self.col - 1][1] = wall            
 
             #tracking info about the current cell and also its neighbouring cell
+        
+        #flood fill algo
+        flood = [[999 for _ in range(16)] for _ in range(16)]
+        queue = [(7, 7), (7, 8), (8, 7), (8, 8)]
 
+        for r, c in queue:
+            flood[r][c] = 0
+
+        while queue:
+            r, c = queue.pop(0)
+
+            for side in range(4):
+                if self.walls[r][c][side] is True:
+                    continue
+
+                nr, nc = r, c
+
+                if side == 0:
+                    nr += 1
+                elif side == 1:
+                    nc += 1
+                elif side == 2:
+                    nr -= 1
+                else:
+                    nc -= 1
+
+                if 0 <= nr < 16 and 0 <= nc < 16:
+                    if flood[nr][nc] == 999:
+                        flood[nr][nc] = flood[r][c] + 1
+                        queue.append((nr, nc))
+            #calculates flood fill distance from every reachable cell to the goal; closer cells get lower value           
 
 def main(args=None):
     rclpy.init(args=args)
