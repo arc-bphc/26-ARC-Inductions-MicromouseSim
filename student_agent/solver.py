@@ -11,9 +11,9 @@ from geometry_msgs.msg import Twist
 # These four parameters MUST add up to exactly 30!
 # ==========================================
 TOP_SPEED = 8
-ACCELARATION = 7
+ACCELARATION = 10
 TURN_SPEED = 5
-SENSOR_RANGE = 10
+SENSOR_RANGE = 7
 
 class StudentSolver(Node):
     def __init__(self):
@@ -51,28 +51,62 @@ class StudentSolver(Node):
         
         cmd = Twist()
         
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
+        #logic-----------------------------------------------------
+        if not hasattr(self, 'prev_error'):
+            self.prev_error = 0.0
+        if not hasattr(self, 'is_spinning'):
+            self.is_spinning = False        # checks if we're currently pivoting in place
+        if not hasattr(self, 'turn_direction'):
+            self.turn_direction = 1         
+        if not hasattr(self, 'spin_ticks'):
+            self.spin_ticks = 0             # how many times we've been spinning for
+
+        base_speed = 0.20 + 0.035 * TOP_SPEED   # cruise speed
+        turn_gain = 1.0 + 0.15 * TURN_SPEED     # max turn authority
+        kp = 2.0 + 0.10 * SENSOR_RANGE          # proportional gain
+        kd = 1.2                                # derivative gain (damping)
+
+        side_target = 0.5           # ideal distance to keep from the left wall
+
+   
+        front_enter = 0.55   # start pivoting once the wall gets this close
+        front_exit = 0.65    # resume driving once it's just a bit more open
+        max_spin_ticks = 100  
+
+        # Start spinning if we're not already, and the wall just got close.
+        if not self.is_spinning and d_front < front_enter:
+            self.is_spinning = True
+            self.turn_direction = 1 if d_left > d_right else -1
+            self.spin_ticks = 0
+
+        # Stop spinning once the front is clear, OR as a hard safety net if
+        # we've been spinning way longer than a single rotation should ever take
+
+        if self.is_spinning:
+            self.spin_ticks += 1
+            if d_front > front_exit or self.spin_ticks > max_spin_ticks:
+                self.is_spinning = False
+                self.spin_ticks = 0
+
+        if self.is_spinning:
             cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
+            cmd.angular.z = self.turn_direction * turn_gain
+            self.prev_error = 0.0  # reset PD memory, we're not wall-following right now
+
         else:
-            cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
+            error = d_left - side_target
+            derivative = error - self.prev_error
+            self.prev_error = error
+
+            turn = (kp * error) + (kd * derivative)
+            turn = max(-turn_gain, min(turn_gain, turn))  # clamp
+
+            cmd.angular.z = turn
+            # Slow down proportionally to how hard we're turning, AND how
+            # close the front wall is, so we don't speed into a passage right after finishing a pivot.
+            speed_factor = max(0.4, 1.0 - abs(turn) / turn_gain)
+            front_factor = min(1.0, d_front / front_exit)
+            cmd.linear.x = base_speed * speed_factor * front_factor
         #-----------------------------------------------------------------
             
         self.cmd_pub.publish(cmd)
@@ -90,4 +124,3 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
-
