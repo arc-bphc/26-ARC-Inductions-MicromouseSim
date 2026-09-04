@@ -51,29 +51,36 @@ class StudentSolver(Node):
         
         cmd = Twist()
         
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
-            cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
+        # --- TUNED DISTANCE THRESHOLDS ---
+        FRONT_BLOCKED = 0.50     # Distance to front wall before turning
+        LEFT_OPENING  = 0.85     # Distance indicating an open left corridor
+        RIGHT_OPENING = 0.85     # Distance indicating an open right corridor
+        TARGET_DIST   = 0.50     # Ideal distance from the left wall
+
+        # 1. DEAD-END OR SHARP CORNER: Front is blocked
+        if d_front < FRONT_BLOCKED:
+            cmd.linear.x = 0.0   # Stop forward motion to prevent clipping
+            if d_right > 0.4:
+                # Right is available: pivot smoothly right
+                cmd.angular.z = -1.5
+            else:
+                # Both front and right are closed: pivot 180 degrees
+                cmd.angular.z = -2.0
+
+        # 2. LEFT OPENING DETECTED: Take the left turn
+        elif d_left > LEFT_OPENING:
+            # Move forward slowly while turning left into the opening
+            cmd.linear.x = 0.25
+            cmd.angular.z = 1.3
+
+        # 3. HALLWAY DRIVING: Front is clear, follow the left wall
         else:
-            cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
-        #-----------------------------------------------------------------
+            # Steady cruising forward
+            cmd.linear.x = 0.45
+
+            # Proportional correction to stay centered in the corridor
+            error = d_left - TARGET_DIST
+            cmd.angular.z = error * 2.2
             
         self.cmd_pub.publish(cmd)
 
