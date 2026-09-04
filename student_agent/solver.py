@@ -2,18 +2,18 @@
 Write your own solver in the scan_callback function
 """
 
-import rclpy
-from rclpy.node import Node
-from sensor_msgs.msg import LaserScan
-from geometry_msgs.msg import Twist
+import rclpy # pyright: ignore[reportMissingImports]
+from rclpy.node import Node # pyright: ignore[reportMissingImports]
+from sensor_msgs.msg import LaserScan # pyright: ignore[reportMissingImports]
+from geometry_msgs.msg import Twist  # pyright: ignore[reportMissingImports]
 
-# ==========================================
-# These four parameters MUST add up to exactly 30!
-# ==========================================
 TOP_SPEED = 8
-ACCELARATION = 7
-TURN_SPEED = 5
+ACCELARATION = 5
+TURN_SPEED = 7
 SENSOR_RANGE = 10
+
+if TOP_SPEED + ACCELARATION + TURN_SPEED + SENSOR_RANGE != 30:
+    raise ValueError("The four parameters must add up to exactly 30!")
 
 class StudentSolver(Node):
     def __init__(self):
@@ -51,29 +51,23 @@ class StudentSolver(Node):
         
         cmd = Twist()
         
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
+       
         if d_front < 0.65:
-            cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
+            cmd.linear.x = 0.05
+            if d_left <= d_right:
+                cmd.angular.z = -2 
+            else:
+                cmd.angular.z = +2
+
         elif d_left > 0.8:
             cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
+            cmd.angular.z = - 1.8   
+
         else:
             cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
             target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
-        #-----------------------------------------------------------------
+            error = d_right - target_distance
+            cmd.angular.z = - error * 3.0
             
         self.cmd_pub.publish(cmd)
 
