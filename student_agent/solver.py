@@ -119,6 +119,45 @@ class StudentSolver(Node):
                         queue.append((nr, nc))
             #calculates flood fill distance from every reachable cell to the goal; closer cells get lower value           
 
+        # choosing next cell 
+        best = None
+        best_value = 999
+
+        choices = [
+            self.direction,
+            (self.direction + 3) % 4,
+            (self.direction + 1) % 4,
+            (self.direction + 2) % 4
+        ]
+
+        for side in choices:
+
+            if self.walls[self.row][self.col][side] is True:
+                continue
+
+            nr, nc = self.row, self.col
+
+            if side == 0:
+                nr += 1
+            elif side == 1:
+                nc += 1
+            elif side == 2:
+                nr -= 1
+            else:
+                nc -= 1
+
+            if 0 <= nr < 16 and 0 <= nc < 16:
+                if flood[nr][nc] < best_value:
+                    best_value = flood[nr][nc]
+                    best = side
+        #cell with lowest flood fill value is chosen; 
+        #if tie- straight > left > right > back is the preference order
+        
+         
+
+        self.target = best
+        self.count = 0
+
 def main(args=None):
     rclpy.init(args=args)
     node = StudentSolver()
