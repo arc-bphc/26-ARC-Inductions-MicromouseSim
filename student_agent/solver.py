@@ -178,7 +178,17 @@ class StudentSolver(Node):
             cmd = Twist()
             cmd.linear.x = 0.0
             cmd.angular.z = -1.5
-            self.cmd_pub.publish(cmd)         
+            self.cmd_pub.publish(cmd)
+
+            self.count += 1
+
+            if self.count >= 42:
+                self.direction = (self.direction + 1) % 4
+                self.count = 0
+                self.state = "sense"
+
+            return         
+
 
 
 def main(args=None):
