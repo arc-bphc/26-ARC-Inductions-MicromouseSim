@@ -55,8 +55,8 @@ class StudentSolver(Node):
         # initializing
         if not hasattr(self, "walls"):
             self.walls = [[[None, None, None, None] for _ in range(16)] for _ in range(16)]
-            self.row = 0
-            self.col = 0
+            self.row = 1
+            self.col = 1
             self.direction = 0       # 0=N, 1=E, 2=S, 3=W
             self.state = "sense"
             self.target = None
@@ -77,32 +77,65 @@ class StudentSolver(Node):
                 side = (relative[i] + self.direction) % 4
                 self.walls[self.row][self.col][side] = wall
 
-            if side == 0 and self.row < 15:
-                self.walls[self.row + 1][self.col][2] = wall
-            elif side == 1 and self.col < 15:
-                self.walls[self.row][self.col + 1][3] = wall
-            elif side == 2 and self.row > 0:
-                self.walls[self.row - 1][self.col][0] = wall
-            elif side == 3 and self.col > 0:
-                self.walls[self.row][self.col - 1][1] = wall            
+                if side == 0 and self.row < 15:
+                    self.walls[self.row + 1][self.col][2] = wall
+                elif side == 1 and self.col < 15:
+                    self.walls[self.row][self.col + 1][3] = wall
+                elif side == 2 and self.row > 0:
+                    self.walls[self.row - 1][self.col][0] = wall
+                elif side == 3 and self.col > 0:
+                    self.walls[self.row][self.col - 1][1] = wall
 
             #tracking info about the current cell and also its neighbouring cell
         
         #flood fill algo
-        flood = [[999 for _ in range(16)] for _ in range(16)]
-        queue = [(7, 7), (7, 8), (8, 7), (8, 8)]
+            flood = [[999 for _ in range(16)] for _ in range(16)]
+            queue = [(7, 7), (7, 8), (8, 7), (8, 8)]
 
-        for r, c in queue:
-            flood[r][c] = 0
+            for r, c in queue:
+                flood[r][c] = 0
 
-        while queue:
-            r, c = queue.pop(0)
+            while queue:
+                r, c = queue.pop(0)
 
-            for side in range(4):
-                if self.walls[r][c][side] is True:
+                for side in range(4):
+                    if self.walls[r][c][side] is True:
+                        continue
+
+                    nr, nc = r, c
+
+                    if side == 0:
+                        nr += 1
+                    elif side == 1:
+                        nc += 1
+                    elif side == 2:
+                        nr -= 1
+                    else:
+                        nc -= 1
+
+                    if 0 <= nr < 16 and 0 <= nc < 16:
+                        if flood[nr][nc] == 999:
+                            flood[nr][nc] = flood[r][c] + 1
+                            queue.append((nr, nc))
+                #calculates flood fill distance from every reachable cell to the goal; closer cells get lower value           
+
+            # choosing next cell 
+            best = None
+            best_value = 999
+
+            choices = [
+                self.direction,
+                (self.direction + 3) % 4,
+                (self.direction + 1) % 4,
+                (self.direction + 2) % 4
+            ]
+
+            for side in choices:
+
+                if self.walls[self.row][self.col][side] is True:
                     continue
 
-                nr, nc = r, c
+                nr, nc = self.row, self.col
 
                 if side == 0:
                     nr += 1
@@ -114,63 +147,30 @@ class StudentSolver(Node):
                     nc -= 1
 
                 if 0 <= nr < 16 and 0 <= nc < 16:
-                    if flood[nr][nc] == 999:
-                        flood[nr][nc] = flood[r][c] + 1
-                        queue.append((nr, nc))
-            #calculates flood fill distance from every reachable cell to the goal; closer cells get lower value           
-
-        # choosing next cell 
-        best = None
-        best_value = 999
-
-        choices = [
-            self.direction,
-            (self.direction + 3) % 4,
-            (self.direction + 1) % 4,
-            (self.direction + 2) % 4
-        ]
-
-        for side in choices:
-
-            if self.walls[self.row][self.col][side] is True:
-                continue
-
-            nr, nc = self.row, self.col
-
-            if side == 0:
-                nr += 1
-            elif side == 1:
-                nc += 1
-            elif side == 2:
-                nr -= 1
-            else:
-                nc -= 1
-
-            if 0 <= nr < 16 and 0 <= nc < 16:
-                if flood[nr][nc] < best_value:
-                    best_value = flood[nr][nc]
-                    best = side
-       
-        self.target = best
-        self.count = 0
+                    if flood[nr][nc] < best_value:
+                        best_value = flood[nr][nc]
+                        best = side
+        
+            self.target = best
+            self.count = 0
 
         #cell with lowest flood fill value is chosen; 
         #if tie- straight > left > right > back is the preference order
 
-        #turn decision- decides where to turn right/left/straight/back
-        if self.target != self.direction:
+            #turn decision- decides where to turn right/left/straight/back
+            if self.target is not None and self.target != self.direction:
 
-            difference = (self.target - self.direction) % 4
+                difference = (self.target - self.direction) % 4
 
-            if difference == 1:
-                self.state = "turn_right"
-            elif difference == 3:
-                self.state = "turn_left"
+                if difference == 1:
+                    self.state = "turn_right"
+                elif difference == 3:
+                    self.state = "turn_left"
+                else:
+                    self.state = "turn_back"
+
             else:
-                self.state = "turn_back"
-
-        else:
-            self.state = "move"
+                self.state = "move"
 
     #right
         if self.state == "turn_right":
@@ -248,6 +248,40 @@ class StudentSolver(Node):
                 self.state = "stop"
 
             return
+            
+        #stops mouse briefly, checks if goals has been reached
+        if self.state == "stop":
+
+            cmd = Twist()
+            cmd.linear.x = 0.0
+            cmd.angular.z = 0.0
+            self.cmd_pub.publish(cmd)
+
+            self.count += 1
+
+            if self.count >= 7:
+                self.count = 0
+
+                if 7 <= self.row <= 8 and 7 <= self.col <= 8:
+                    self.state = "done"
+                else:
+                    self.state = "sense"
+
+            return
+        
+        # done
+        if self.state == "done":
+
+            cmd = Twist()
+            cmd.linear.x = 0.0
+            cmd.angular.z = 0.0
+            self.cmd_pub.publish(cmd)
+
+            return
+
+        
+
+        
 
 def main(args=None):
     rclpy.init(args=args)
