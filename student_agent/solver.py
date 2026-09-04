@@ -1,80 +1,69 @@
-"""
-Write your own solver in the scan_callback function
-"""
-
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
 from geometry_msgs.msg import Twist
 
-# ==========================================
-# These four parameters MUST add up to exactly 30!
-# ==========================================
-TOP_SPEED = 8
-ACCELARATION = 7
-TURN_SPEED = 5
-SENSOR_RANGE = 10
-
 class StudentSolver(Node):
     def __init__(self):
         super().__init__('student_solver')
-        
-        # subscriber to read sensor values (L,F,R)
-        self.scan_sub = self.create_subscription(
-            LaserScan,
-            '/mouse/scan',
-            self.scan_callback,
-            10
-        )
-        
-        # publisher to send movement commands
-        self.cmd_pub = self.create_publisher(
-            Twist,
-            '/mouse/cmd_vel',
-            10
-        )
-        
-        self.get_logger().info("Student Solver Node initialized successfully.")
-        self.get_logger().info(f"Stats -> Speed: {TOP_SPEED}, Accel: {ACCELARATION}, Turn: {TURN_SPEED}, Range: {SENSOR_RANGE}")
+        self.scan_sub = self.create_subscription(LaserScan, '/mouse/scan', self.scan_callback, 10)
+        self.cmd_pub = self.create_publisher(Twist, '/mouse/cmd_vel', 10)
 
     def scan_callback(self, msg):
-        """
-        This function runs every time a new sensor reading is received (at 20 Hz).
-        msg.ranges contains the distances:
-        msg.ranges[0] -> Left ray distance
-        msg.ranges[1] -> Front ray distance
-        msg.ranges[2] -> Right ray distance
-        """
         d_left = msg.ranges[0]
         d_front = msg.ranges[1]
         d_right = msg.ranges[2]
-        
+
         cmd = Twist()
+
+        # -------------------------------
+        # Dynamic State Initialization
+        # -------------------------------
+        if not hasattr(self, 'state'):
+            self.state = "FOLLOW"
+
+        # -------------------------------
+        # Pure Sensor-Driven State Machine
+        # -------------------------------
         
-        #-------- DEMO LOGIC, REMOVE THIS AND WRITE YOUR OWN ---------
-        # 1. Front is blocked -> Pivot strictly in place (do not move forward!)
-        # Increased threshold to 0.65 so it has room to spin without its 0.15 radius clipping the front wall
-        if d_front < 0.65:
+        # STATE 1: High-Speed Wall Following
+        if self.state == "FOLLOW":
+            # Left gap detected -> Take the turn
+            if d_left > 0.80:
+                self.state = "TURN_LEFT"
+
+            # Front blocked (Dead end or corner) -> Pivot away
+            elif d_front < 0.55:
+                self.state = "TURN_RIGHT"
+
+            # Safe to proceed -> Blast forward and actively center on the left wall
+            else:
+                cmd.linear.x = 2.0
+                cmd.angular.z = (d_left - 0.50) * 4.0  # Aggressive P-Controller
+
+        # STATE 2: Arc into Left Turns
+        elif self.state == "TURN_LEFT":
+            cmd.linear.x = 0.4
+            cmd.angular.z = 1.5
+
+            # Exit condition: Nose points down a new corridor, side points at the new wall
+            if d_front > 0.85 and d_left < 0.75:
+                self.state = "FOLLOW"
+            
+            # Safety: If curving left led us straight into a dead-end, pivot out
+            elif d_front < 0.40:
+                self.state = "TURN_RIGHT"
+
+        # STATE 3: Pivot Right (Corners and Dead Ends)
+        elif self.state == "TURN_RIGHT":
+            # Pivot perfectly in place
             cmd.linear.x = 0.0
-            cmd.angular.z = -1.5  # Spin clockwise (right)
-            
-        # 2. Left side is open -> Curve around the corner
-        elif d_left > 0.8:
-            cmd.linear.x = 0.3
-            cmd.angular.z = 1.2   # Turn left
-            
-        # 3. Wall hugging -> P-Controller
-        else:
-            cmd.linear.x = 0.5
-            
-            # The cell is 1.0 units wide. Perfect center is 0.5.
-            target_distance = 0.5 
-            error = d_left - target_distance
-            
-            # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 3.0
-        #-----------------------------------------------------------------
-            
+            cmd.angular.z = -2.0
+
+            # Exit condition: Wait until the right pivot completely clears the corner
+            if d_front > 0.85 and d_left < 0.75:
+                self.state = "FOLLOW"
+
         self.cmd_pub.publish(cmd)
 
 def main(args=None):
@@ -90,4 +79,3 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
-
