@@ -52,25 +52,27 @@ class StudentSolver(Node):
         cmd = Twist()
         
         #if front is blocked, spin left
-        if d_front < 0.7:
-            cmd.linear.x = 0.0
+        if d_front < 0.65:
+            cmd.linear.x = -0.1  #to go backwards a bit
             cmd.angular.z = 2.5  # Spin left
             
         #if right is too close, turn left
         elif d_right > 0.9:
-            cmd.linear.x = 0.4
+            cmd.linear.x = 0.6
             cmd.angular.z = -1.8   # Turn right
             
         #Wall hugging -> P-Controller
         else:
-            cmd.linear.x = 0.7
+            cmd.linear.x = 0.8
             
             # The cell is 1.0 units wide. Perfect center is 0.5.
             target_distance = 0.5 
             error = target_distance - d_right
             
             # Multiply error by a gain to steer back to the center
-            cmd.angular.z = error * 4.0
+            cmd.angular.z = max(-2.5, min(2.5, error * 5))  #now the angular speed will be in the [-2.5, 2.5] range
+
+        
         #-----------------------------------------------------------------
             
         self.cmd_pub.publish(cmd)
