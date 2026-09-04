@@ -188,8 +188,66 @@ class StudentSolver(Node):
                 self.state = "sense"
 
             return         
+        #turns 90 degree to right + updates stored direction
 
+        #left
+        if self.state == "turn_left":
 
+            cmd = Twist()
+            cmd.linear.x = 0.0
+            cmd.angular.z = 1.5
+            self.cmd_pub.publish(cmd)
+
+            self.count += 1
+
+            if self.count >= 42:
+                self.direction = (self.direction + 3) % 4
+                self.count = 0
+                self.state = "sense"
+
+            return 
+        
+            #back
+        if self.state == "turn_back":
+
+            cmd = Twist()
+            cmd.linear.x = 0.0
+            cmd.angular.z = -1.5
+            self.cmd_pub.publish(cmd)
+
+            self.count += 1
+
+            if self.count >= 84:
+                self.direction = (self.direction + 2) % 4
+                self.count = 0
+                self.state = "sense"
+
+            return
+
+        #moving- moves mouse frwd by one cell, updates mouse's position
+        if self.state == "move":
+
+            cmd = Twist()
+            cmd.linear.x = 0.5
+            cmd.angular.z = 0.0
+            self.cmd_pub.publish(cmd)
+
+            self.count += 1
+
+            if self.count >= 40:
+                if self.direction == 0:
+                    self.row += 1
+                elif self.direction == 1:
+                    self.col += 1
+                elif self.direction == 2:
+                    self.row -= 1
+                else:
+                    self.col -= 1
+
+                self.count = 0
+                self.state = "stop"
+
+            return
 
 def main(args=None):
     rclpy.init(args=args)
